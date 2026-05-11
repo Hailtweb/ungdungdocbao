@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart'; 
 import 'dart:convert';
 
 // BIẾN TOÀN CỤC ĐỂ QUẢN LÝ GIAO DIỆN SÁNG/TỐI (DARK MODE)
@@ -120,7 +121,7 @@ class _MainScreenState extends State<MainScreen> {
 }
 
 // ==========================================
-// 3. MÀN HÌNH ĐỌC RSS (TÁI SỬ DỤNG CAO)
+// 3. MÀN HÌNH ĐỌC RSS 
 // ==========================================
 class RssListScreen extends StatefulWidget {
   final String title;
@@ -263,11 +264,16 @@ class RssListScreenState extends State<RssListScreen> with AutomaticKeepAliveCli
                         errorBuilder: (context, error, stackTrace) => Container(width: 80, height: 80, color: Colors.grey, child: const Icon(Icons.broken_image, color: Colors.white)),
                       ),
                     ),
-                    onTap: () async {
-                      final Uri url = Uri.parse(article.link);
-                      if (!await launchUrl(url)) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không thể mở bài báo này')));
-                      }
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ArticleDetailScreen(
+                            title: article.title,
+                            link: article.link,
+                          ),
+                        ),
+                      );
                     },
                   ),
                 );
@@ -373,6 +379,61 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           )
+        ],
+      ),
+    );
+  }
+}
+// ==========================================
+// 6. MÀN HÌNH ĐỌC BÁO BÊN TRONG APP (WEBVIEW)
+// ==========================================
+
+class ArticleDetailScreen extends StatefulWidget {
+  final String title;
+  final String link;
+
+  const ArticleDetailScreen({super.key, required this.title, required this.link});
+
+  @override
+  State<ArticleDetailScreen> createState() => _ArticleDetailScreenState();
+}
+
+class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
+  late final WebViewController _controller;
+  bool _isLoading = true; // Thêm biến xoay vòng chờ tải web
+
+  @override
+  void initState() {
+    super.initState();
+    // Cấu hình lõi duyệt web
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted) // Cho phép chạy Javascript để load ảnh/video
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (String url) {
+            setState(() {
+              _isLoading = false; // Tải xong web thì tắt vòng xoay
+            });
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(widget.link));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title, style: const TextStyle(fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
+        elevation: 1,
+      ),
+      body: Stack(
+        children: [
+          WebViewWidget(controller: _controller),
+          if (_isLoading)
+            const Center(
+              child: CircularProgressIndicator(), // Vòng xoay chờ tải
+            ),
         ],
       ),
     );
